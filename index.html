@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoundIt — Campus Lost &amp; Found</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="pin" aria-hidden="true"></span>FoundIt</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" class="tab active" data-view="browse" aria-selected="true">Browse board</button>
+    <button role="tab" class="tab" data-view="report" aria-selected="false">Report an item</button>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Lost something on campus?<br><em>It might already be pinned here.</em></h1>
+    <p class="stats" id="stats"></p>
+  </section>
+
+  <!-- BROWSE -->
+  <section id="view-browse" class="view">
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search by item, place, colour…" aria-label="Search items">
+      <select id="fType" aria-label="Filter by type">
+        <option value="">Lost &amp; found</option><option value="lost">Lost only</option><option value="found">Found only</option>
+      </select>
+      <select id="fCat" aria-label="Filter by category"><option value="">All categories</option></select>
+      <label class="chk"><input type="checkbox" id="fOpen" checked> Hide recovered</label>
+    </div>
+    <div id="board" class="board" aria-live="polite"></div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="view-report" class="view" hidden>
+    <form id="reportForm" class="card form" novalidate>
+      <h2>Report an item</h2>
+      <div id="summary" class="summary" role="alert" hidden></div>
+
+      <fieldset class="field seg">
+        <legend>I have…</legend>
+        <label><input type="radio" name="type" value="lost"> Lost something</label>
+        <label><input type="radio" name="type" value="found"> Found something</label>
+        <small class="err" data-for="type"></small>
+      </fieldset>
+
+      <div class="grid">
+        <div class="field"><label for="title">Item name *</label>
+          <input id="title" name="title" maxlength="60" placeholder="e.g. Black Dell laptop charger">
+          <small class="err" data-for="title"></small></div>
+        <div class="field"><label for="category">Category *</label>
+          <select id="category" name="category"><option value="">Choose…</option></select>
+          <small class="err" data-for="category"></small></div>
+        <div class="field"><label for="location">Where *</label>
+          <input id="location" name="location" maxlength="60" placeholder="e.g. Library 2nd floor">
+          <small class="err" data-for="location"></small></div>
+        <div class="field"><label for="date">When *</label>
+          <input id="date" name="date" type="date">
+          <small class="err" data-for="date"></small></div>
+      </div>
+
+      <div class="field"><label for="desc">Description * <span class="count" id="descCount">0/300</span></label>
+        <textarea id="desc" name="desc" rows="3" maxlength="300" placeholder="Colour, brand, stickers, anything distinctive (min 15 characters)"></textarea>
+        <small class="err" data-for="desc"></small></div>
+
+      <div class="grid">
+        <div class="field"><label for="name">Your name *</label>
+          <input id="name" name="name" maxlength="40" autocomplete="name">
+          <small class="err" data-for="name"></small></div>
+        <div class="field"><label for="contact">Campus email or phone *</label>
+          <input id="contact" name="contact" maxlength="60" placeholder="you@college.edu or 10-digit number">
+          <small class="err" data-for="contact"></small></div>
+      </div>
+
+      <button class="btn" type="submit">Pin it to the board</button>
+    </form>
+  </section>
+</main>
+
+<!-- CLAIM DIALOG -->
+<dialog id="claimDlg">
+  <form id="claimForm" class="form" novalidate>
+    <h2 id="claimTitle">Claim item</h2>
+    <p class="muted">Describe a detail only the owner would know. The reporter will verify it.</p>
+    <div class="field"><label for="proof">Proof of ownership *</label>
+      <textarea id="proof" name="proof" rows="3" maxlength="200"></textarea>
+      <small class="err" data-for="proof"></small></div>
+    <div class="field"><label for="cContact">Your email or phone *</label>
+      <input id="cContact" name="cContact" maxlength="60">
+      <small class="err" data-for="cContact"></small></div>
+    <div class="row">
+      <button type="button" class="btn ghost" id="claimCancel">Cancel</button>
+      <button type="submit" class="btn">Submit claim</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
