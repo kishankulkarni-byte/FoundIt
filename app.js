@@ -1,6 +1,6 @@
-// FoundIt — frontend-only campus lost & found. Data lives in localStorage.
+// FoundIt — campus lost & found. Data lives in Firebase Firestore (shared across devices).
+import { watchItems, addItem, markRecovered, addClaim } from './firebase.js';
 const CATS = ['Electronics', 'ID / Cards', 'Keys', 'Bags', 'Books & Notes', 'Clothing', 'Bottles', 'Other'];
-const KEY = 'foundit-items';
 const $ = (s, el = document) => el.querySelector(s);
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
@@ -12,9 +12,7 @@ const SEED = [
   { type: 'lost', title: 'Boat earbuds case', category: 'Electronics', location: 'Basketball court', date: daysAgo(4), desc: 'Black Boat Airdopes case, scratch on the lid, no earbuds inside.', name: 'Rahul', contact: 'rahul@college.edu' }
 ];
 
-let items = JSON.parse(localStorage.getItem(KEY) || 'null') ||
-  SEED.map((x, i) => ({ ...x, id: Date.now() + i, status: 'open', claims: 0 }));
-const save = () => localStorage.setItem(KEY, JSON.stringify(items));
+let items = [];   // filled live from Firestore by watchItems() at the bottom
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------- VALIDATION CHALLENGE: prevent invalid or empty input ---------- */
@@ -77,7 +75,7 @@ form.date.max = today(); form.date.min = daysAgo(365);
 wireLive(form);
 form.desc.addEventListener('input', () => $('#descCount').textContent = `${form.desc.value.length}/300`);
 
-form.addEventListener('submit', e => {
+form.addEventListener('submit', async e => {
   e.preventDefault();
   const errs = validate(form), sum = $('#summary');
   if (errs.length) {
@@ -89,8 +87,8 @@ form.addEventListener('submit', e => {
   const data = Object.fromEntries(Object.keys(rules).filter(n => form.elements[n]).map(n => [n, readValue(form, n)]));
   const dup = items.find(i => i.status === 'open' && i.type === data.type && i.title.toLowerCase() === data.title.toLowerCase() && i.location.toLowerCase() === data.location.toLowerCase());
   if (dup) { sum.hidden = false; sum.textContent = 'This item is already on the board — check it before reporting again.'; return; }
-  items.unshift({ ...data, id: Date.now(), status: 'open', claims: 0 });
-  save(); form.reset(); $('#descCount').textContent = '0/300';
+  try { await addItem(data); } catch (err) { sum.hidden = false; sum.textContent = 'Could not save — check your internet and try again.'; return; }
+  form.reset(); $('#descCount').textContent = '0/300';
   form.querySelectorAll('.ok').forEach(el => el.classList.remove('ok'));
   toast('Pinned! Your report is on the board.'); show('browse');
 });
@@ -101,7 +99,7 @@ function render() {
   const list = items.filter(i => (!t || i.type === t) && (!c || i.category === c) && (!open || i.status === 'open') &&
     (!q || [i.title, i.location, i.desc, i.category].join(' ').toLowerCase().includes(q)));
   $('#board').innerHTML = list.length ? list.map(i => `
-    <article class="note ${i.type} ${i.status === 'recovered' ? 'done' : ''}" style="--rot:${(i.id % 5) - 2}deg">
+    <article class="note ${i.type} ${i.status === 'recovered' ? 'done' : ''}" style="--rot:${(i.id.charCodeAt(0) % 5) - 2}deg">
       <span class="badge">${i.status === 'recovered' ? 'Recovered' : i.type}</span>
       <h3>${esc(i.title)}</h3>
       <p>${esc(i.desc)}</p>
@@ -122,9 +120,9 @@ let claimId = null;
 wireLive(cForm);
 $('#board').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
-  const it = items.find(i => i.id === +b.dataset.id);
+  const it = items.find(i => i.id === b.dataset.id);
   if (b.dataset.act === 'done') {
-    if (confirm(`Mark “${it.title}” as recovered?`)) { it.status = 'recovered'; save(); render(); toast('Great — marked as recovered.'); }
+    if (confirm(`Mark “${it.title}” as recovered?`)) { markRecovered(it.id).then(() => toast('Great — marked as recovered.')); }
   } else {
     claimId = it.id; cForm.reset(); cForm.querySelectorAll('.err').forEach(s => s.textContent = '');
     cForm.querySelectorAll('[aria-invalid]').forEach(s => { s.removeAttribute('aria-invalid'); s.classList.remove('ok'); });
@@ -136,7 +134,7 @@ $('#claimCancel').onclick = () => dlg.close();
 cForm.addEventListener('submit', e => {
   e.preventDefault();
   if (validate(cForm).length) return;
-  const it = items.find(i => i.id === claimId); it.claims++; save(); render(); dlg.close();
+  const it = items.find(i => i.id === claimId); addClaim(claimId); dlg.close();
   toast(`Sent to ${it.name}. They'll contact you to verify.`);
 });
 
@@ -149,3 +147,11 @@ function show(v) {
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => show(t.dataset.view));
 let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
 show('browse');
+
+/* ---------- LIVE DATA ---------- */
+let seeded = false;
+watchItems(list => {
+  if (!list.length && !seeded) { seeded = true; SEED.forEach(addItem); return; }  // first run: add sample items
+  items = list;
+  if (!$('#view-browse').hidden) render();
+}, err => toast('Database error: ' + err.code));
