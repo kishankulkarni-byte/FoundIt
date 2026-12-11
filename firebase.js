@@ -2,7 +2,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
 import {
   getFirestore, collection, doc, addDoc, updateDoc, onSnapshot,
-  query, orderBy, increment, serverTimestamp
+  query, orderBy, increment, arrayUnion, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 
 // Paste YOUR config from Firebase console → Project settings → Your apps → Web app
@@ -30,5 +30,9 @@ export const addItem = data =>
 export const markRecovered = id =>
   updateDoc(doc(db, 'items', id), { status: 'recovered' });
 
-export const addClaim = id =>
-  updateDoc(doc(db, 'items', id), { claims: increment(1) });
+// Saves the claim's proof + contact so the reporter can verify the real owner.
+export const addClaim = (id, claim) =>
+  updateDoc(doc(db, 'items', id), {
+    claims: increment(1),
+    claimList: arrayUnion({ ...claim, at: new Date().toISOString() })
+  });

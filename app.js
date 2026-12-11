@@ -2,8 +2,10 @@
 import { watchItems, addItem, markRecovered, addClaim } from './firebase.js';
 const CATS = ['Electronics', 'ID / Cards', 'Keys', 'Bags', 'Books & Notes', 'Clothing', 'Bottles', 'Other'];
 const $ = (s, el = document) => el.querySelector(s);
-const today = () => new Date().toISOString().slice(0, 10);
-const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+// Local (IST) dates. toISOString() uses UTC, which blocked 'today' before 5:30 AM IST.
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => ymd(new Date());
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
 
 const SEED = [
   { type: 'found', title: 'Blue Milton water bottle', category: 'Bottles', location: 'Main auditorium, row F', date: daysAgo(1), desc: 'Steel bottle with a NASA sticker and a dent near the cap.', name: 'Security desk', contact: 'security@college.edu' },
@@ -105,6 +107,7 @@ function render() {
       <p>${esc(i.desc)}</p>
       <p class="meta">${esc(i.category)} · ${esc(i.location)} · ${new Date(i.date).toLocaleDateString()}</p>
       <p class="meta">Reported by ${esc(i.name)}${i.claims ? ` · ${i.claims} claim${i.claims > 1 ? 's' : ''}` : ''}</p>
+      ${(i.claimList || []).length ? `<details class="meta"><summary>View claims</summary>${i.claimList.map(c => `<p>“${esc(c.proof)}” · ${esc(c.contact)}</p>`).join('')}</details>` : ''}
       ${i.status === 'open' ? `<div class="row">
         <button class="btn ghost sm" data-act="done" data-id="${i.id}">Mark recovered</button>
         <button class="btn sm" data-act="claim" data-id="${i.id}">${i.type === 'found' ? "It's mine" : 'I found it'}</button></div>` : ''}
@@ -134,7 +137,7 @@ $('#claimCancel').onclick = () => dlg.close();
 cForm.addEventListener('submit', e => {
   e.preventDefault();
   if (validate(cForm).length) return;
-  const it = items.find(i => i.id === claimId); addClaim(claimId); dlg.close();
+  const it = items.find(i => i.id === claimId); addClaim(claimId, { proof: readValue(cForm, 'proof'), contact: readValue(cForm, 'cContact') }); dlg.close();
   toast(`Sent to ${it.name}. They'll contact you to verify.`);
 });
 
